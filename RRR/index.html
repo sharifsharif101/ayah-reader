@@ -1779,8 +1779,20 @@ function breakLong(sentence) {
   parts.push(sentence.slice(start).trim());
   return packPieces(parts.filter(Boolean), ' ').flatMap((c) => (c.length <= SEG_MAX ? [c] : byWords(c)));
 }
+const LATEX_SYMS = {
+  leftarrow: '←', rightarrow: '→', leftrightarrow: '↔',
+  Leftarrow: '⇐', Rightarrow: '⇒', Leftrightarrow: '⇔',
+  uparrow: '↑', downarrow: '↓', updownarrow: '↕',
+  longleftarrow: '⟵', longrightarrow: '⟶', longleftrightarrow: '⟷',
+  mapsto: '↦', approx: '≈', neq: '≠', leq: '≤', geq: '≥',
+  times: '×', div: '÷', pm: '±', infty: '∞', dots: '…', ldots: '…'
+};
+const LATEX_RE = new RegExp('(?:\\$\\s*|\\\\\\(\\s*)?\\\\(' + Object.keys(LATEX_SYMS).join('|') + ')\\b(?:\\s*\\$|\\s*\\\\\\))?', 'g');
+function cleanLatexSymbols(raw) {
+  return String(raw).replace(LATEX_RE, (_, cmd) => LATEX_SYMS[cmd]);
+}
 function splitText(raw) {
-  const text = String(raw).replace(/\r\n?/g, '\n').replace(/[\t ​]+/g, ' ').replace(/ {2,}/g, ' ');
+  const text = cleanLatexSymbols(raw).replace(/\r\n?/g, '\n').replace(/[\t ​]+/g, ' ').replace(/ {2,}/g, ' ');
   const paras = text.split(/\n+/).map((p) => p.trim()).filter(Boolean);
   const units = [];
   for (const p of paras) {
