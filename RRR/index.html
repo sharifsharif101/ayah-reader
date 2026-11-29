@@ -374,7 +374,8 @@ body.focus.tiktok-active .tt-slide.tt-next{
   :root{--pad-y:10px}
 }
 /* ───────── القارئ المفتوح: لوحة لصق النص ───────── */
-.flow .verse{white-space:pre-line}
+.flow .verse{white-space:pre-line;unicode-bidi:plaintext}
+.verse .vline{display:block;unicode-bidi:isolate}
 .composer{
   position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;gap:12px;
   padding:clamp(16px,3vw,32px);background:var(--page);border-radius:var(--r-lg);
@@ -798,6 +799,16 @@ function cycleTheme() { const keys = Object.keys(THEMES); setTheme(keys[(keys.in
 })();
 
 /* ═════════ عرض الآية والملاءمة التلقائية للحجم ═════════ */
+function detectDir(s) {
+  let rtl = 0, ltr = 0;
+  for (const ch of s) {
+    if (/[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/.test(ch)) rtl++;
+    else if (/[A-Za-z]/.test(ch)) ltr++;
+  }
+  if (!rtl && !ltr) return 'auto';
+  return rtl >= ltr ? 'rtl' : 'ltr';
+}
+
 function populateVerseEl(verseTarget, basmalaTarget, i) {
   if (i < 0 || i >= N || !verseTarget) {
     if (verseTarget) verseTarget.textContent = '';
@@ -805,8 +816,20 @@ function populateVerseEl(verseTarget, basmalaTarget, i) {
     return;
   }
   const text = verses[i];
-  verseTarget.textContent = text;
-  verseTarget.dir = 'auto';   // يدعم النصوص العربية والإنجليزية
+  if (text.includes('\n')) {
+    verseTarget.textContent = '';
+    verseTarget.removeAttribute('dir');
+    for (const line of text.split('\n')) {
+      const sp = document.createElement('span');
+      sp.className = 'vline';
+      sp.dir = detectDir(line);
+      sp.textContent = line;
+      verseTarget.append(sp);
+    }
+  } else {
+    verseTarget.textContent = text;
+    verseTarget.dir = detectDir(text);
+  }
   verseTarget.classList.toggle('long', text.length > 140);
   if (basmalaTarget) basmalaTarget.hidden = true;
 }
@@ -1067,7 +1090,7 @@ function snippet(r) {
   while (e < text.length && isMark(text.charCodeAt(e))) e++;
   let a = Math.max(0, s - 26); if (a > 0) { const sp = text.indexOf(' ', a); if (sp > -1 && sp < s) a = sp + 1; }
   let z = Math.min(text.length, e + 40); if (z < text.length) { const sp = text.lastIndexOf(' ', z); if (sp > e) z = sp; }
-  const wrap = document.createElement('span'); wrap.className = 'snip';
+  const wrap = document.createElement('span'); wrap.className = 'snip'; wrap.dir = detectDir(text);
   if (a > 0) wrap.append('… ');
   wrap.append(text.slice(a, s));
   const m = document.createElement('mark'); m.textContent = text.slice(s, e); wrap.append(m);
@@ -1093,7 +1116,7 @@ function renderResults() {
   });
 }
 function numericSnip(i) {
-  const s = document.createElement('span'); s.className = 'snip'; s.textContent = bodies[i]; return s;
+  const s = document.createElement('span'); s.className = 'snip'; s.dir = detectDir(bodies[i]); s.textContent = bodies[i]; return s;
 }
 function onJumpInput() {
   const q = jumpInput.value.trim();
